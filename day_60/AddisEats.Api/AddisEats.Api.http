@@ -1,0 +1,100 @@
+@AddisEats.Api_HostAddress = http://localhost:5179
+@CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
+
+### Swagger document
+GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### List Addis restaurants
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### List menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Filter menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=Ethiopian
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Get a menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Create an order using synthetic Addis Eats example data
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "customerPhone": "0910000000",
+  "deliveryNotes": "Deliver near Bole Medhanialem gate.",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 2
+    },
+    {
+      "menuItemId": 2,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order at a restaurant not accepting orders (409)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "restaurantId": 2,
+  "customerPhone": "0910000000",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order with an unknown menu item (404)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "customerPhone": "0910000000",
+  "items": [
+    {
+      "menuItemId": 999,
+      "quantity": 1
+    }
+  ]
+}
+
+### Get the first order after creating it (the in-memory ID starts at 1001)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Get a missing order (404)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Admin branch without a key (401)
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Admin branch with the development key
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+X-Api-Key: [REDACTED-EXPOSED-KEY]
+Accept: application/json
