@@ -1,0 +1,209 @@
+@AddisEats.Api_HostAddress = http://localhost:5179
+@CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
+@TestPhone = +251911111111
+@TestPassword = [REDACTED-EXPOSED-PASSWORD]
+
+### Swagger document
+GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### Register a local-only synthetic customer (run once per fresh in-memory store)
+# @name register
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/register
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login
+# @name login
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Get the signed-in user's safe profile
+GET {{AddisEats.Api_HostAddress}}/api/v1/auth/me
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Change password (revokes all refresh tokens for this account)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/change-password
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "{{TestPassword}}",
+  "newPassword": "[REDACTED-EXPOSED-PASSWORD]"
+}
+
+### Login with the replacement password
+# @name loginAfterPasswordChange
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "[REDACTED-EXPOSED-PASSWORD]"
+}
+
+### List Addis restaurants (authorized)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Try the restaurant list without a token (401)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Refresh the post-password-change token pair
+# @name refresh
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Logout by revoking the rotated refresh token
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/logout
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+### Reuse the consumed refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Confirm password change revoked the pre-change refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+### List Addis restaurants
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### List menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Filter menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=Ethiopian
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Create an order using synthetic Addis Eats example data
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "customerPhone": "0910000000",
+  "deliveryNotes": "Deliver near Bole Medhanialem gate.",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 2
+    },
+    {
+      "menuItemId": 2,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order at a restaurant not accepting orders (409)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 2,
+  "customerPhone": "0910000000",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order with an unknown menu item (404)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "customerPhone": "0910000000",
+  "items": [
+    {
+      "menuItemId": 999,
+      "quantity": 1
+    }
+  ]
+}
+
+### Get the first order after creating it (the in-memory ID starts at 1001)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a missing order (404)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Admin route without a token (401)
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Admin route with a valid token
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
