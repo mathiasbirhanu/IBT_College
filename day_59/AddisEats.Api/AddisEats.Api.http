@@ -1,0 +1,32 @@
+@AddisEats.Api_HostAddress = http://localhost:5179
+
+### Swagger document
+GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### Get all menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+Accept: application/json
+
+### Filter menu items by category
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=pizza
+Accept: application/json
+
+### Get a menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+Accept: application/json
+
+### Get a missing menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/999
+Accept: application/json
+
+### Admin branch without a key
+GET {{AddisEats.Api_HostAddress}}/admin
+Accept: application/json
+
+### Admin branch with the development key
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Api-Key: [REDACTED-EXPOSED-KEY]
+Accept: application/json
+
+###
