@@ -38,7 +38,7 @@ Open Swagger UI at [http://localhost:5179/swagger](http://localhost:5179/swagger
 | PUT | `/api/v1/orders/{id}/courier` | 204 | 400, 401, 403, 404, 500 | Restaurant role; resource handler requires ownership of the order's restaurant. |
 | GET | `/admin` | 200 | 401, 403, 500 | Restaurant role required. |
 
-`AddisEats.Api.http` contains registration, login, authenticated and unauthenticated calls, refresh, logout, refresh-reuse, password-change, role-denied, and cross-account resource requests. The restaurant and courier login requests use REST Client environment variables; define `restaurantOnePhone`, `restaurantOnePassword`, `restaurantTwoPhone`, `restaurantTwoPassword`, `courierPhone`, and `courierPassword` in a local `http-client.env.json` using the matching Development User Secrets. This environment file is ignored by Git. Use a fresh mobile number after restarting the API, or restart it to clear the in-memory account before replaying registration.
+`AddisEats.Api.http` contains registration, login, authenticated and unauthenticated calls, refresh, logout, refresh-reuse, password-change, role-denied, and cross-account resource requests. Define `testPhone`, `testPassword`, `changedPassword`, `otherCustomerPhone`, `restaurantOnePhone`, `restaurantOnePassword`, `restaurantTwoPhone`, `restaurantTwoPassword`, `courierPhone`, and `courierPassword` in a local ignored `http-client.env.json` using the matching Development User Secrets. Do not commit populated REST Client environments. Use a fresh mobile number after restarting the API, or restart it to clear the in-memory account before replaying registration.
 
 ## Permission model
 
@@ -69,7 +69,7 @@ dotnet user-secrets set "Auth:SeedUsers:0:RestaurantId" "1" --project .\AddisEat
 
 Add separate entries for a second Restaurant (`RestaurantId` 2) and a Courier. Never commit the secret values or a populated REST Client environment file.
 
-Use User Secrets indices `1` and `2` for the second Restaurant and Courier respectively; set the Courier's `Role` to `Courier` and omit `RestaurantId`. For the `.http` file, select a local REST Client environment with the six variables named above, keeping its `http-client.env.json` untracked. Restaurant and Courier accounts cannot be created through the public registration endpoint.
+Use User Secrets indices `1` and `2` for the second Restaurant and Courier respectively; set the Courier's `Role` to `Courier` and omit `RestaurantId`. Select the local REST Client environment described above. Restaurant and Courier accounts cannot be created through the public registration endpoint.
 
 ## Authentication behavior
 

@@ -5,6 +5,7 @@
 From this directory, run:
 
 ```powershell
+dotnet user-secrets set "AdminApiKey" "<local-random-key>" --project .\AddisEats.Api.csproj
 dotnet run --launch-profile http
 ```
 
@@ -18,7 +19,8 @@ In Development, Swagger UI is available at `http://localhost:5179/`. The API lis
 
 ## Admin branch
 
-`/admin` requires the `X-Api-Key` header. The development key is `[REDACTED-EXPOSED-KEY]`; configure `AdminApiKey` through a secure configuration provider outside development.
+`/admin` requires the `X-Api-Key` header. Configure `AdminApiKey` in Development User Secrets or a secure configuration provider; never put the key in appsettings or source control. Rotate the key if it has been exposed.
+For `.http` requests, set the `adminApiKey` variable through a local REST Client environment file; that file is ignored by Git.
 
 ## Middleware pipeline
 

@@ -115,20 +115,23 @@ namespace AddisEats.Api.Middleware;
 public sealed class ApiKeyMiddleware
 {
     public const string HeaderName = "X-Api-Key";
-    private const string ExpectedApiKey = "[REDACTED-EXPOSED-KEY]";
 
     private readonly RequestDelegate _next;
+    private readonly IConfiguration _configuration;
 
-    public ApiKeyMiddleware(RequestDelegate next)
+    public ApiKeyMiddleware(RequestDelegate next, IConfiguration configuration)
     {
         _next = next;
+        _configuration = configuration;
     }
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (!context.Request.Headers.TryGetValue(HeaderName, out var providedKey) ||
+        var expectedApiKey = _configuration["AdminApiKey"];
+        if (string.IsNullOrWhiteSpace(expectedApiKey) ||
+            !context.Request.Headers.TryGetValue(HeaderName, out var providedKey) ||
             string.IsNullOrWhiteSpace(providedKey) ||
-            !string.Equals(providedKey.ToString(), ExpectedApiKey, StringComparison.Ordinal))
+            !string.Equals(providedKey.ToString(), expectedApiKey, StringComparison.Ordinal))
         {
             var problem = new ProblemDetails
             {

@@ -1,0 +1,571 @@
+@AddisEats.Api_HostAddress = http://localhost:5179
+@CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
+@TestPhone = {{testPhone}}
+@TestPassword = {{testPassword}}
+@ChangedPassword = {{changedPassword}}
+
+### Swagger document
+GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### Register a local-only synthetic customer (run once per fresh in-memory store)
+# @name register
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/register
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login
+# @name login
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Get the signed-in user's safe profile
+GET {{AddisEats.Api_HostAddress}}/api/v1/auth/me
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Change password (revokes all refresh tokens for this account)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/change-password
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "{{TestPassword}}",
+  "newPassword": "{{ChangedPassword}}"
+}
+
+### Login with the replacement password
+# @name loginAfterPasswordChange
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{ChangedPassword}}"
+}
+
+### List Addis restaurants (authorized)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Try the restaurant list without a token (401)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Refresh the post-password-change token pair
+# @name refresh
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Logout by revoking the rotated refresh token
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/logout
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+### Reuse the consumed refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Confirm password change revoked the pre-change refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/refresh
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+### List Addis restaurants
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### List menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Filter menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=Ethiopian
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Create an order using synthetic Addis Eats example data
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "deliveryNotes": "Deliver near Bole Medhanialem gate.",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 2
+    },
+    {
+      "menuItemId": 2,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order at a restaurant not accepting orders (409)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/2/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order with an unknown menu item (404)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 999,
+      "quantity": 1
+    }
+  ]
+}
+
+### Get the first order after creating it (the in-memory ID starts at 1001)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a missing order (404)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Admin route without a token (401)
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Admin route with a Customer token (403)
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+@OtherCustomerPhone = {{otherCustomerPhone}}
+@RestaurantOnePhone = {{restaurantOnePhone}}
+@RestaurantOnePassword = {{restaurantOnePassword}}
+@RestaurantTwoPhone = {{restaurantTwoPhone}}
+@RestaurantTwoPassword = {{restaurantTwoPassword}}
+@CourierPhone = {{courierPhone}}
+@CourierPassword = {{courierPassword}}
+
+### Register a second synthetic customer for cross-account checks
+# @name registerOtherCustomer
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/register
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{OtherCustomerPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login as the second customer
+# @name loginOtherCustomer
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{OtherCustomerPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login as the Restaurant assigned to restaurant 1
+# @name loginRestaurantOne
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{RestaurantOnePhone}}",
+  "password": "{{RestaurantOnePassword}}"
+}
+
+### Login as the Restaurant assigned to restaurant 2
+# @name loginRestaurantTwo
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{RestaurantTwoPhone}}",
+  "password": "{{RestaurantTwoPassword}}"
+}
+
+### Login as a provisioned Courier
+# @name loginCourier
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{CourierPhone}}",
+  "password": "{{CourierPassword}}"
+}
+
+### Read the provisioned Courier's opaque user ID
+# @name courierProfile
+GET {{AddisEats.Api_HostAddress}}/api/v1/auth/me
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Customer reads their own order (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Different Customer cannot read that order (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginOtherCustomer.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 1 can read an order for restaurant 1 (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 2 cannot read an order for restaurant 1 (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+Accept: application/json
+
+### Courier cannot read an order before assignment (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant cannot create a customer order (403)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Restaurant 2 cannot assign a courier to restaurant 1's order (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/courier/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+
+### Restaurant 1 assigns a provisioned Courier (204)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/courier/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+
+### Assigned Courier can read the order (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 2 cannot update a menu item owned by restaurant 1 (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Courier cannot update a menu item (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Restaurant 1 updates its own menu item (200)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Restaurant role can access the restaurant status route (200)
+GET {{AddisEats.Api_HostAddress}}/admin
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Accept: application/json
+
+### Reject caller-supplied role during registration (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/register
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{otherCustomerPhone}}",
+  "password": "{{TestPassword}}",
+  "role": "Restaurant"
+}
+
+### Reject customer identity, permission, payment, and total over-posting (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "00000000-0000-0000-0000-000000000001",
+  "totalEtb": 0.01,
+  "paid": true,
+  "role": "Restaurant",
+  "permission": "orders:create",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Reject a body-supplied menu price (400)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera.",
+  "price": 0.01
+}
+
+### Reject more than 20 order items (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Preflight for configured frontend origin (204; allow-origin should match)
+OPTIONS {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+Origin: http://localhost:5173
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### Preflight for an unconfigured origin (no allow-origin header)
+OPTIONS {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+Origin: https://untrusted.invalid
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### Auth rate limit: send six login requests within one minute; request six is 429
+# Run this group separately after the current auth rate-limit window has reset.
+# @name authLimit01
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 2
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 3
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 4
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 5
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 6 (429; Retry-After included)
+POST {{AddisEats.Api_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Order rate limit: send eleven GETs within one minute using a valid customer token.
+# The eleventh response is 429 and includes Retry-After. Run this group by itself.
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 2
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 3
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 4
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 5
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 6
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 7
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 8
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 9
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 10
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 11 (429; Retry-After included)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+# Request-size test: in PowerShell send a 10 MiB + 1 byte JSON body; expect a generic 413.
+# $body = '{"payload":"' + ('x' * 10485747) + '"}'
+# try { Invoke-WebRequest -Method Post -Uri 'http://localhost:5179/api/v1/auth/register' -ContentType 'application/json' -Body $body } catch { $_.Exception.Response.StatusCode }
+# The response body and measured size are recorded in SECURITY.md.

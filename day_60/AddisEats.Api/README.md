@@ -5,6 +5,7 @@
 From this directory:
 
 ```powershell
+dotnet user-secrets set "AdminApiKey" "<local-random-key>" --project .\AddisEats.Api.csproj
 dotnet run --launch-profile http
 ```
 
@@ -22,7 +23,8 @@ Open Swagger UI at [http://localhost:5179/swagger](http://localhost:5179/swagger
 | GET | `/api/v1/orders/{id}` | 200 | 404, 500 | Get an order without customer contact or delivery-note data. |
 | GET | `/admin` | 200 | 401, 500 | Demo admin branch; requires `X-Api-Key`. This branch is middleware-based, not a controller operation in Swagger. |
 
-For local development, the admin key is `[REDACTED-EXPOSED-KEY]`. Configure `AdminApiKey` using a secure configuration provider outside development.
+For local development, configure `AdminApiKey` in Development User Secrets; deployments must use a secure configuration provider. Never put the key in appsettings or source control. Rotate the key if it has been exposed.
+For `.http` requests, set the `adminApiKey` variable through a local REST Client environment file; that file is ignored by Git.
 
 ## Logging policy
 

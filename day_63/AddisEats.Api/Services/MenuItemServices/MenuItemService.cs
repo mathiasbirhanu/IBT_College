@@ -1,0 +1,111 @@
+using AddisEats.Api.Models;
+using AddisEats.Api.Services;
+
+namespace AddisEats.Api.Services.MenuItemServices;
+
+public sealed class MenuItemService : IMenuItemService
+{
+    private readonly ILogger<MenuItemService> _logger;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly MenuItem[] _menuItems =
+    [
+        new MenuItem
+        {
+            Id = 1,
+            RestaurantId = 1,
+            Name = "Doro Wat with Injera",
+            Category = "Ethiopian",
+            Description = "Slow-cooked chicken stew served with injera.",
+            Price = 850m
+        },
+        new MenuItem
+        {
+            Id = 2,
+            RestaurantId = 1,
+            Name = "Beyaynetu",
+            Category = "Vegetarian",
+            Description = "A colorful selection of Ethiopian lentil and vegetable stews with injera.",
+            Price = 560m
+        },
+        new MenuItem
+        {
+            Id = 3,
+            RestaurantId = 1,
+            Name = "Kitfo",
+            Category = "Ethiopian",
+            Description = "Seasoned minced beef served with ayib and greens.",
+            Price = 1050m
+        }
+    ];
+
+    public MenuItemService(
+        ILogger<MenuItemService> logger,
+        IHttpContextAccessor httpContextAccessor)
+    {
+        _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    public IReadOnlyList<MenuItemResponse> GetAll(
+        string? category,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IEnumerable<MenuItem> items = _menuItems;
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            items = items.Where(item =>
+                item.Category.Contains(category, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var responses = items.Take(50).Select(ToResponse).ToArray();
+        _logger.LogDebug(
+            "Returned {MenuItemCount} menu items (CorrelationId: {CorrelationId})",
+            responses.Length,
+            ServiceCorrelation.GetId(_httpContextAccessor));
+
+        return responses;
+    }
+
+    public MenuItemResponse? GetById(int id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var menuItem = _menuItems.FirstOrDefault(item => item.Id == id);
+        _logger.LogDebug(
+            "Menu item lookup completed with {MenuItemFound} (CorrelationId: {CorrelationId})",
+            menuItem is not null,
+            ServiceCorrelation.GetId(_httpContextAccessor));
+
+        return menuItem is null ? null : ToResponse(menuItem);
+    }
+
+    public MenuItemResponse? Update(
+        int id,
+        UpdateMenuItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var menuItem = _menuItems.FirstOrDefault(item => item.Id == id);
+        if (menuItem is null)
+        {
+            return null;
+        }
+
+        menuItem.Name = request.Name;
+        menuItem.Category = request.Category;
+        menuItem.Description = request.Description;
+        return ToResponse(menuItem);
+    }
+
+    private static MenuItemResponse ToResponse(MenuItem menuItem) =>
+        new()
+        {
+            Id = menuItem.Id,
+            RestaurantId = menuItem.RestaurantId,
+            Name = menuItem.Name,
+            Category = menuItem.Category,
+            Description = menuItem.Description,
+            Price = menuItem.Price
+        };
+}

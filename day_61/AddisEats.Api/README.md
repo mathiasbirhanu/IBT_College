@@ -36,7 +36,7 @@ Open Swagger UI at [http://localhost:5179/swagger](http://localhost:5179/swagger
 | GET | `/api/v1/orders/{id}` | 200 | 401, 404, 500 | Bearer access token required; response omits customer contact and delivery notes. |
 | GET | `/admin` | 200 | 401, 500 | Bearer access token required. |
 
-`AddisEats.Api.http` contains registration, login, authenticated and unauthenticated calls, refresh, logout, refresh-reuse, and password-change examples. Use a fresh mobile number after restarting the API, or restart it to clear the in-memory account before replaying registration.
+`AddisEats.Api.http` contains registration, login, authenticated and unauthenticated calls, refresh, logout, refresh-reuse, and password-change examples. Define `testPhone`, `testPassword`, and `changedPassword` in a local ignored `http-client.env.json`; do not commit populated REST Client environments. Use a fresh mobile number after restarting the API, or restart it to clear the in-memory account before replaying registration.
 
 ## Authentication behavior
 

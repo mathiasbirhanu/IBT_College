@@ -1,7 +1,8 @@
 @AddisEats.Api_HostAddress = http://localhost:5179
 @CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
-@TestPhone = +251911111111
-@TestPassword = [REDACTED-EXPOSED-PASSWORD]
+@TestPhone = {{testPhone}}
+@TestPassword = {{testPassword}}
+@ChangedPassword = {{changedPassword}}
 
 ### Swagger document
 GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
@@ -43,7 +44,7 @@ Content-Type: application/json
 
 {
   "currentPassword": "{{TestPassword}}",
-  "newPassword": "[REDACTED-EXPOSED-PASSWORD]"
+  "newPassword": "{{ChangedPassword}}"
 }
 
 ### Login with the replacement password
@@ -54,7 +55,7 @@ Content-Type: application/json
 
 {
   "phoneNumber": "{{TestPhone}}",
-  "password": "[REDACTED-EXPOSED-PASSWORD]"
+  "password": "{{ChangedPassword}}"
 }
 
 ### List Addis restaurants (authorized)

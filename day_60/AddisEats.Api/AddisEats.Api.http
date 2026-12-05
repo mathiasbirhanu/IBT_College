@@ -1,5 +1,6 @@
 @AddisEats.Api_HostAddress = http://localhost:5179
 @CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
+@AdminApiKey = {{adminApiKey}}
 
 ### Swagger document
 GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
@@ -93,8 +94,8 @@ GET {{AddisEats.Api_HostAddress}}/admin
 X-Correlation-Id: {{CorrelationId}}
 Accept: application/json
 
-### Admin branch with the development key
+### Admin branch with a local User Secrets key
 GET {{AddisEats.Api_HostAddress}}/admin
 X-Correlation-Id: {{CorrelationId}}
-X-Api-Key: [REDACTED-EXPOSED-KEY]
+X-Api-Key: {{AdminApiKey}}
 Accept: application/json
