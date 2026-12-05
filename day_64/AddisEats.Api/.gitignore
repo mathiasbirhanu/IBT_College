@@ -1,0 +1,7 @@
+/bin/
+/obj/
+http-client.env.json
+http-client.private.env.json
+/uploads/
+/AppData/
+/upload-test-files/
