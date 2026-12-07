@@ -1,0 +1,8 @@
+ADDIS EATS — COURIER ASSIGNED TO ORDER #{{OrderId}}
+
+Your order from {{RestaurantName}} was handed to a courier on {{OccurredAtAddis}} and is on its way.
+
+You can follow the order in your Addis Eats account.
+
+You are receiving this message because you placed an order with Addis Eats.
+Transactional notifications cannot be switched off.
