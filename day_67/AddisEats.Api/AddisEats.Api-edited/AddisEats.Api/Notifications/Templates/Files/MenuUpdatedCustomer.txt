@@ -1,0 +1,10 @@
+ADDIS EATS — MENU UPDATES AVAILABLE
+
+{{RestaurantName}} updated "{{ItemName}}" on {{UpdatedAtAddis}}.
+
+{{ItemName}} — {{PriceEtb}} ({{Category}})
+
+{{Description}}
+
+You are receiving this message because you opted in to menu updates in your
+Addis Eats notification preferences. You can opt out at any time.
