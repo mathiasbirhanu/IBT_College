@@ -1,0 +1,13 @@
+ADDIS EATS — DAILY ORDER DIGEST
+
+Daily order digest for {{RestaurantName}}
+
+Here is how {{RestaurantName}} did between {{WindowStartAddis}} and {{WindowEndAddis}}.
+
+Orders received: {{OrderCount}}
+Order value: {{RevenueEtb}}
+
+Orders in this window:
+{{OrdersText}}
+
+You are receiving this message because your restaurant receives orders through Addis Eats.

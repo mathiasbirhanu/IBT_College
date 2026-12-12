@@ -1,0 +1,7 @@
+ADDIS EATS — DELIVERY CONFIRMATION RECEIVED FOR ORDER #{{OrderId}}
+
+The courier assigned to this order uploaded a delivery confirmation on {{OccurredAtAddis}}.
+
+The confirmation image is available to the assigned courier and your restaurant account.
+
+You are receiving this message because your restaurant receives orders through Addis Eats.
