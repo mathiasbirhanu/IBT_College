@@ -1,0 +1,39 @@
+From: Addis Eats <no-reply@addiseats.example>
+To: customer@example.com
+Subject: Addis Eats: courier assigned to order #1042
+Date: Mon, 07 Dec 2026 12:02:32 +0000
+Message-ID: <2b9e4d7c6a3f4e8a9c1d5f0b7e2a4c6d@addiseats.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="=_addiseats_2b9e4d7c6a3f4e8a9c1d5f0b7e2a4c6d"
+
+--=_addiseats_2b9e4d7c6a3f4e8a9c1d5f0b7e2a4c6d
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+ADDIS EATS — COURIER ASSIGNED TO ORDER #1042
+
+Your order from Bole Injera House was handed to a courier on 07 Dec 2026, 15:02 EAT and is on its way.
+
+You can follow the order in your Addis Eats account.
+
+You are receiving this message because you placed an order with Addis Eats.
+Transactional notifications cannot be switched off.
+
+--=_addiseats_2b9e4d7c6a3f4e8a9c1d5f0b7e2a4c6d
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Courier assigned to your Addis Eats order #1042</title></head>
+<body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:24px;">
+    <h1 style="font-size:18px;margin:0 0 16px;">Courier assigned to order #1042</h1>
+    <p style="margin:0 0 12px;">Your order from Bole Injera House was handed to a courier on 07 Dec 2026, 15:02 EAT and is on its way.</p>
+    <p style="margin:0 0 12px;">You can follow the order in your Addis Eats account.</p>
+    <p style="margin:0;color:#6b7280;font-size:12px;">You are receiving this message because you placed an order with Addis Eats. Transactional notifications cannot be switched off.</p>
+  </div>
+</body>
+</html>
+
+--=_addiseats_2b9e4d7c6a3f4e8a9c1d5f0b7e2a4c6d--

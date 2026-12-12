@@ -1,0 +1,10 @@
+ADDIS EATS — NEW ORDER #{{OrderId}} RECEIVED
+
+A customer placed an order with your restaurant on {{PlacedAtAddis}}.
+
+Items to prepare ({{ItemCount}}):
+{{OrderItemsText}}
+
+Order value: {{OrderTotalEtb}}
+
+You are receiving this message because your restaurant receives orders through Addis Eats.

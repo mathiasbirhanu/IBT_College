@@ -1,0 +1,8 @@
+ADDIS EATS — DELIVERY CONFIRMATION RECEIVED FOR ORDER #{{OrderId}}
+
+Your order from {{RestaurantName}} was delivered and the courier's confirmation was recorded on {{OccurredAtAddis}}.
+
+Thank you for ordering with Addis Eats.
+
+You are receiving this message because you placed an order with Addis Eats.
+Transactional notifications cannot be switched off.
