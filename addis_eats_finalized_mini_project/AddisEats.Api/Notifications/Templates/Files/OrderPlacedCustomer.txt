@@ -1,0 +1,11 @@
+ADDIS EATS — ORDER #{{OrderId}} CONFIRMED
+
+Thank you for ordering from {{RestaurantName}} on {{PlacedAtAddis}}.
+
+Your items ({{ItemCount}}):
+{{OrderItemsText}}
+
+Order total: {{OrderTotalEtb}}
+
+You are receiving this message because you placed an order with Addis Eats.
+Transactional notifications cannot be switched off.

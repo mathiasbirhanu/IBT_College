@@ -1,0 +1,1735 @@
+@AddisEats.Api_HostAddress = http://localhost:5179
+@CorrelationId = 84b3c2a1-59f7-472e-8b62-7ca91564e5bd
+@TestPhone = {{testPhone}}
+@TestPassword = {{testPassword}}
+@ChangedPassword = {{changedPassword}}
+
+### Swagger document
+GET {{AddisEats.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### Register a local-only synthetic customer (run once per fresh in-memory store)
+# @name register
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login
+# @name login
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Get the signed-in user's safe profile
+GET {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Change password (revokes all refresh tokens for this account)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "{{TestPassword}}",
+  "newPassword": "{{ChangedPassword}}"
+}
+
+### Login with the replacement password
+# @name loginAfterPasswordChange
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{ChangedPassword}}"
+}
+
+### List Addis restaurants (authorized)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Try the restaurant list without a token (401)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Refresh the post-password-change token pair
+# @name refresh
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Logout by revoking the rotated refresh token
+DELETE {{AddisEats.Api_HostAddress}}/api/v1/sessions/current
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.$.refreshToken}}"
+}
+
+### Reuse the consumed refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Confirm password change revoked the pre-change refresh token (401)
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{login.response.body.$.refreshToken}}"
+}
+
+### List Addis restaurants
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### List menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Filter menu items
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=Ethiopian
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a menu item
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Create an order using synthetic Addis Eats example data
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "deliveryNotes": "Deliver near Bole Medhanialem gate.",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 2
+    },
+    {
+      "menuItemId": 2,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order at a restaurant not accepting orders (409)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/2/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Create an order with an unknown menu item (404)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 999,
+      "quantity": 1
+    }
+  ]
+}
+
+### Get the first order after creating it (the in-memory ID starts at 1001)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Get a missing order (404)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+### Admin route without a token (401)
+GET {{AddisEats.Api_HostAddress}}/api/v1/admin-statuses/current
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Admin route with a Customer token (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/admin-statuses/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: application/json
+
+@OtherCustomerPhone = {{otherCustomerPhone}}
+@RestaurantOnePhone = {{restaurantOnePhone}}
+@RestaurantOnePassword = {{restaurantOnePassword}}
+@RestaurantTwoPhone = {{restaurantTwoPhone}}
+@RestaurantTwoPassword = {{restaurantTwoPassword}}
+@CourierPhone = {{courierPhone}}
+@CourierPassword = {{courierPassword}}
+
+### Register a second synthetic customer for cross-account checks
+# @name registerOtherCustomer
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{OtherCustomerPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login as the second customer
+# @name loginOtherCustomer
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{OtherCustomerPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Login as the Restaurant assigned to restaurant 1
+# @name loginRestaurantOne
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{RestaurantOnePhone}}",
+  "password": "{{RestaurantOnePassword}}"
+}
+
+### Login as the Restaurant assigned to restaurant 2
+# @name loginRestaurantTwo
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{RestaurantTwoPhone}}",
+  "password": "{{RestaurantTwoPassword}}"
+}
+
+### Login as a provisioned Courier
+# @name loginCourier
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{CourierPhone}}",
+  "password": "{{CourierPassword}}"
+}
+
+### Read the provisioned Courier's opaque user ID
+# @name courierProfile
+GET {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Customer reads their own order (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Different Customer cannot read that order (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginOtherCustomer.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 1 can read an order for restaurant 1 (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 2 cannot read an order for restaurant 1 (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+Accept: application/json
+
+### Courier cannot read an order before assignment (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant cannot create a customer order (403)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Restaurant 2 cannot assign a courier to restaurant 1's order (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+
+### Restaurant 1 assigns a provisioned Courier (204)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+
+### Assigned Courier can read the order (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: application/json
+
+### Restaurant 2 cannot update a menu item owned by restaurant 1 (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Courier cannot update a menu item (403)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Restaurant 1 updates its own menu item (200)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera."
+}
+
+### Restaurant role can access the restaurant status route (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/admin-statuses/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Accept: application/json
+
+### Reject caller-supplied role during registration (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{otherCustomerPhone}}",
+  "password": "{{TestPassword}}",
+  "role": "Restaurant"
+}
+
+### Reject customer identity, permission, payment, and total over-posting (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "00000000-0000-0000-0000-000000000001",
+  "totalEtb": 0.01,
+  "paid": true,
+  "role": "Restaurant",
+  "permission": "orders:create",
+  "items": [
+    {
+      "menuItemId": 1,
+      "quantity": 1
+    }
+  ]
+}
+
+### Reject a body-supplied menu price (400)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Slow-cooked chicken stew served with injera.",
+  "price": 0.01
+}
+
+### Reject more than 20 order items (400)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Preflight for configured frontend origin (204; allow-origin should match)
+OPTIONS {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+Origin: http://localhost:5173
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### Preflight for an unconfigured origin (no allow-origin header)
+OPTIONS {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+Origin: https://untrusted.invalid
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: authorization
+
+### Auth rate limit: send six login requests within one minute; request six is 429
+# Run this group separately after the current auth rate-limit window has reset.
+# @name authLimit01
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 2
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 3
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 4
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 5
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Auth rate limit 6 (429; Retry-After included)
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Order rate limit: send eleven GETs within one minute using a valid customer token.
+# The eleventh response is 429 and includes Retry-After. Run this group by itself.
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 2
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 3
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 4
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 5
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 6
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 7
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 8
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 9
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 10
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Order rate limit 11 (429; Retry-After included)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/9999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+# Request-size test: in PowerShell send a 10 MiB + 1 byte JSON body; expect a generic 413.
+# $body = '{"payload":"' + ('x' * 10485747) + '"}'
+# try { Invoke-WebRequest -Method Post -Uri 'http://localhost:5179/api/v1/accounts' -ContentType 'application/json' -Body $body } catch { $_.Exception.Response.StatusCode }
+# The response body and measured size are recorded in SECURITY.md.
+
+### Upload test files (run once from this project directory in PowerShell)
+# $testDir = Join-Path $PWD 'upload-test-files'
+# New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+# $png = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC')
+# [IO.File]::WriteAllBytes((Join-Path $testDir 'menu-photo.png'), $png)
+# $large = [byte[]]::new((5 * 1024 * 1024) + 1)
+# [Array]::Copy($png, $large, [Math]::Min($png.Length, $large.Length))
+# [IO.File]::WriteAllBytes((Join-Path $testDir 'oversized.png'), $large)
+# [IO.File]::WriteAllText((Join-Path $testDir 'plain-text.txt'), 'not an image')
+# Copy-Item '.\bin\Debug\net11.0\AddisEats.Api.exe' (Join-Path $testDir 'renamed-executable.jpg')
+# The generated test files are ignored by .gitignore and are not uploaded from wwwroot.
+
+### Upload or replace a menu photograph (201; Restaurant 1 owns item 1)
+# @name menuPhotoUpload
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=MenuPhotoBoundary
+
+--MenuPhotoBoundary
+Content-Disposition: form-data; name="file"; filename="injera-platter.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--MenuPhotoBoundary--
+
+### Read public menu photo without authentication (200; Cache-Control: public, max-age=86400)
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+Accept: image/png
+
+### Replace menu photo a second time (third upload total)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=MenuPhotoReplacement
+
+--MenuPhotoReplacement
+Content-Disposition: form-data; name="file"; filename="injera-platter-second.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--MenuPhotoReplacement--
+
+### Restaurant 2 cannot upload a photo to Restaurant 1's menu item (403)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=WrongRestaurantBoundary
+
+--WrongRestaurantBoundary
+Content-Disposition: form-data; name="file"; filename="injera-platter.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--WrongRestaurantBoundary--
+
+### Upload an oversized file (400 FILE_SIZE_INVALID; file is 5 MiB + 1 byte)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=OversizedPhotoBoundary
+
+--OversizedPhotoBoundary
+Content-Disposition: form-data; name="file"; filename="oversized.png"
+Content-Type: image/png
+
+< ./upload-test-files/oversized.png
+--OversizedPhotoBoundary--
+
+### Reject a disallowed .txt extension (422 FILE_EXTENSION_NOT_ALLOWED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=DisallowedExtensionBoundary
+
+--DisallowedExtensionBoundary
+Content-Disposition: form-data; name="file"; filename="plain-text.txt"
+Content-Type: text/plain
+
+< ./upload-test-files/plain-text.txt
+--DisallowedExtensionBoundary--
+
+### Reject an executable renamed as a JPEG (422 FILE_SIGNATURE_MISMATCH)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=RenamedExecutableBoundary
+
+--RenamedExecutableBoundary
+Content-Disposition: form-data; name="file"; filename="renamed-executable.jpg"
+Content-Type: image/jpeg
+
+< ./upload-test-files/renamed-executable.jpg
+--RenamedExecutableBoundary--
+
+### Reject text renamed as a JPEG (422 FILE_SIGNATURE_MISMATCH)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=RenamedTextBoundary
+
+--RenamedTextBoundary
+Content-Disposition: form-data; name="file"; filename="renamed-text.jpg"
+Content-Type: image/jpeg
+
+< ./upload-test-files/plain-text.txt
+--RenamedTextBoundary--
+
+### Reject a declared MIME type that does not match the .png extension (415 FILE_CONTENT_TYPE_NOT_ALLOWED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=WrongContentTypeBoundary
+
+--WrongContentTypeBoundary
+Content-Disposition: form-data; name="file"; filename="menu-photo.png"
+Content-Type: image/jpeg
+
+< ./upload-test-files/menu-photo.png
+--WrongContentTypeBoundary--
+
+### Upload private confirmation for the order assigned to this Courier (201)
+# @name deliveryConfirmationUpload
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=ConfirmationBoundary
+
+--ConfirmationBoundary
+Content-Disposition: form-data; name="file"; filename="delivery-proof.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--ConfirmationBoundary--
+
+### Read private confirmation as the assigned Courier (200; Cache-Control: private, no-store, no-cache, must-revalidate)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: image/png
+
+### A Customer cannot read the Courier's private confirmation (403)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Accept: image/png
+
+# After the three menu-photo uploads, confirm the configured menu-items storage folder contains exactly one file:
+# (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'AddisEats\uploads\menu-items') -File | Measure-Object).Count
+
+# ============================================================================
+# Week 12 capstone — rejection-path coverage for validation, Result codes, and
+# the global exception handler.
+#
+# Every request below either sets up a token/order it depends on or triggers a
+# specific rejection. The expected status and catalogue code are in the title.
+# Run the named login/register requests above first (and create the local
+# upload-test-files fixtures for the file probes). Auth and order requests
+# share the documented rate limiters, so raise the ceilings for a full sweep:
+#   RateLimiting__Auth__PermitLimit=1000 RateLimiting__Orders__PermitLimit=1000
+# The expired-refresh-token probe needs an instance started with
+# Auth__RefreshTokenLifetimeSeconds=1; the 413 body probe needs a script/body
+# over 2 MiB (see the PowerShell recipe earlier in this file).
+# ============================================================================
+
+### Capstone A1: registration reports every invalid field at once (400 VALIDATION_FAILED)
+# Response errors: phoneNumber, password, and email together in one body.
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "12345",
+  "password": "short",
+  "email": "not-an-email"
+}
+
+### Capstone A2: EthiopianMobileAttribute rejects a non-Ethiopian number (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "+251511223344",
+  "password": "{{TestPassword}}"
+}
+
+### Capstone A3: password shorter than 12 characters (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{otherCustomerPhone}}",
+  "password": "short"
+}
+
+### Capstone A4: invalid optional email address (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{otherCustomerPhone}}",
+  "password": "{{TestPassword}}",
+  "email": "not-an-email"
+}
+
+### Capstone A5: missing request body (400 VALIDATION_FAILED, errors.body)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+### Capstone A6: malformed JSON body (400 VALIDATION_FAILED, no exception text)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{"phoneNumber":
+
+### Capstone A7: caller-supplied role over-post rejected (400 VALIDATION_FAILED, errors.role)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{otherCustomerPhone}}",
+  "password": "{{TestPassword}}",
+  "role": "Restaurant"
+}
+
+### Capstone A8: duplicate phone number (409 DUPLICATE_PHONE_NUMBER)
+POST {{AddisEats.Api_HostAddress}}/api/v1/accounts
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Capstone A9: wrong password (401 INVALID_CREDENTIALS)
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "WrongPassword123!@#"
+}
+
+### Capstone A10: login with an invalid Ethiopian mobile number (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "12345",
+  "password": "{{TestPassword}}"
+}
+
+### Capstone A11: missing login fields reported together (400 VALIDATION_FAILED, errors.phoneNumber + errors.password)
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": ""
+}
+
+### Capstone A12: refresh with an unknown opaque token (401 INVALID_REFRESH_TOKEN)
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+
+### Capstone A13: reuse a consumed refresh token (401 REFRESH_TOKEN_REUSED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginAfterPasswordChange.response.body.$.refreshToken}}"
+}
+
+### Capstone A14: refresh token missing (400 VALIDATION_FAILED, errors.refreshToken)
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{}
+
+### Capstone A14b: logout token missing (400 VALIDATION_FAILED, errors.refreshToken)
+DELETE {{AddisEats.Api_HostAddress}}/api/v1/sessions/current
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{}
+
+### Capstone A15 setup: login on an instance started with Auth__RefreshTokenLifetimeSeconds=1 (200)
+# @name capShortLivedLogin
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "{{TestPhone}}",
+  "password": "{{TestPassword}}"
+}
+
+### Capstone A15: refresh token expired (401 REFRESH_TOKEN_EXPIRED)
+# Start the API with Auth__RefreshTokenLifetimeSeconds=1, register/login a fresh customer,
+# wait one second, then replay the returned refreshToken below.
+POST {{AddisEats.Api_HostAddress}}/api/v1/tokens
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{capShortLivedLogin.response.body.$.refreshToken}}"
+}
+
+### Capstone A16: IValidatableObject rejects a new password equal to the current one (400 VALIDATION_FAILED, errors.newPassword)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "{{ChangedPassword}}",
+  "newPassword": "{{ChangedPassword}}"
+}
+
+### Capstone A17: wrong current password (400 INVALID_CURRENT_PASSWORD, errors.currentPassword)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "WrongPassword123!@#",
+  "newPassword": "AnotherPass123!@#"
+}
+
+### Capstone A18: change-password missing both fields (400 VALIDATION_FAILED, both fields reported)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Capstone A19: unauthenticated protected route (401 UNAUTHORIZED)
+GET {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Capstone B1: EtbAmountAttribute rejects three decimal places (400 VALIDATION_FAILED, errors.priceEtb)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Validated ETB amount probe.",
+  "priceEtb": 12.345
+}
+
+### Capstone B2: EtbAmountAttribute rejects a negative price (400 VALIDATION_FAILED, errors.priceEtb)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Validated ETB amount probe.",
+  "priceEtb": -1
+}
+
+### Capstone B3: EtbAmountAttribute rejects an amount above the 100,000 ETB cap (400 VALIDATION_FAILED, errors.priceEtb)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Validated ETB amount probe.",
+  "priceEtb": 100000.01
+}
+
+### Capstone B4: menu create reports every invalid field at once (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "",
+  "category": "",
+  "description": "",
+  "priceEtb": 0
+}
+
+### Capstone B5: no monetary total accepted from a client (400 VALIDATION_FAILED, errors.totalEtb)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Over-posting probe.",
+  "priceEtb": 850.00,
+  "totalEtb": 0.01
+}
+
+### Capstone B6: customers cannot create menu items (403 FORBIDDEN)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Wrong role probe.",
+  "priceEtb": 850.00
+}
+
+### Capstone B7: unauthenticated menu create (401 UNAUTHORIZED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "No token probe.",
+  "priceEtb": 850.00
+}
+
+### Capstone B8: valid menu create with an ETB unit price (201; server stores the unit price, not a total)
+# @name capCreatedMenuItem
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Capstone Dish",
+  "category": "Ethiopian",
+  "description": "Created with a validated ETB unit price.",
+  "priceEtb": 199.50
+}
+
+### Capstone B9: menu update reports every missing field (400 VALIDATION_FAILED)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Only a name is supplied"
+}
+
+### Capstone B10: menu update with an oversized name (400 VALIDATION_FAILED, errors.name)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+  "category": "Ethiopian",
+  "description": "Name exceeds the 100 character limit."
+}
+
+### Capstone B11: menu update cannot change price (400 VALIDATION_FAILED, errors.price)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Server-owned price probe.",
+  "price": 0.01
+}
+
+### Capstone B12: update a nonexistent menu item (404 MENU_ITEM_NOT_FOUND)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/99999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Missing",
+  "category": "Ethiopian",
+  "description": "No such menu item."
+}
+
+### Capstone B13: customer cannot update a menu item (403 FORBIDDEN)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Doro Wat with Injera",
+  "category": "Ethiopian",
+  "description": "Wrong role probe."
+}
+
+### Capstone B14: get a nonexistent menu item (404 MENU_ITEM_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/99999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone B15: menu item with no photograph (404 MENU_ITEM_PHOTO_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/2/photos
+X-Correlation-Id: {{CorrelationId}}
+Accept: image/png
+
+### Capstone B16: photo upload against a nonexistent menu item (404 MENU_ITEM_NOT_FOUND)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/99999/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=CapstoneMissingItemBoundary
+
+--CapstoneMissingItemBoundary
+Content-Disposition: form-data; name="file"; filename="menu-photo.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--CapstoneMissingItemBoundary--
+
+### Capstone B17: customer cannot upload a menu photo (403 FORBIDDEN)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=CapstoneCustomerPhotoBoundary
+
+--CapstoneCustomerPhotoBoundary
+Content-Disposition: form-data; name="file"; filename="menu-photo.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--CapstoneCustomerPhotoBoundary--
+
+### Capstone B18: upload with no file part (400 FILE_SIZE_INVALID)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=CapstoneNoFileBoundary
+
+--CapstoneNoFileBoundary
+Content-Disposition: form-data; name="note"
+
+No file was attached.
+--CapstoneNoFileBoundary--
+
+### Capstone B19: JSON sent to a multipart endpoint (415 UNSUPPORTED_MEDIA_TYPE)
+POST {{AddisEats.Api_HostAddress}}/api/v1/menu-items/1/photos
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Capstone C1: order with no items property (400 VALIDATION_FAILED, errors.items)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Capstone C2: order with an empty item list (400 VALIDATION_FAILED, errors.items)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": []
+}
+
+### Capstone C3: nested item validation reports every invalid field at once (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "deliveryNotes": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "items": [
+    { "menuItemId": 0, "quantity": 0 },
+    { "menuItemId": 2, "quantity": 25 }
+  ]
+}
+
+### Capstone C4: IValidatableObject rejects duplicate menu items (400 VALIDATION_FAILED, errors.items[1].menuItemId)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 2 }
+  ]
+}
+
+### Capstone C5: Result business rule rejects more than 20 total portions (400 INVALID_ORDER_ITEMS, errors.items)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 11 },
+    { "menuItemId": 2, "quantity": 11 }
+  ]
+}
+
+### Capstone C6: more than 20 item entries (400 VALIDATION_FAILED, errors.items)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }, { "menuItemId": 1, "quantity": 1 },
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C7: order body with customerId/totalEtb/paid/role/permission over-posting (400 VALIDATION_FAILED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "00000000-0000-0000-0000-000000000001",
+  "totalEtb": 0.01,
+  "paid": true,
+  "role": "Restaurant",
+  "permission": "orders:create",
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C8: order at a nonexistent restaurant (404 RESTAURANT_NOT_FOUND)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/99999/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C9: order at a restaurant not accepting orders (409 RESTAURANT_NOT_ACCEPTING_ORDERS)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/2/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C10: order with an unknown menu item (404 MENU_ITEM_NOT_FOUND)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 99999, "quantity": 1 }
+  ]
+}
+
+### Capstone C11: restaurant role cannot create a customer order (403 FORBIDDEN)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C12: unauthenticated order create (401 UNAUTHORIZED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C13: get a nonexistent order (404 ORDER_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/999999
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone C14: second customer cannot read another customer's order (403 FORBIDDEN)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/1001
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginOtherCustomer.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone C15: read a Restaurant account profile for the non-courier assignment probe
+# @name capRestaurantProfile
+GET {{AddisEats.Api_HostAddress}}/api/v1/accounts/current
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone C16: assign an account that is not a Courier (400 INVALID_COURIER_ACCOUNT, errors.courierUserId)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{capRestaurantProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+
+### Capstone C17: assign a courier to a nonexistent order (404 ORDER_NOT_FOUND)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/999999/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+
+### Capstone C18: customer cannot assign a courier (403 FORBIDDEN)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+
+### Capstone C19: another restaurant cannot assign a courier to restaurant 1's order (403 FORBIDDEN)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantTwo.response.body.$.accessToken}}
+
+### Capstone C20: unauthenticated courier assignment (401 UNAUTHORIZED)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+
+### Capstone C21: create a second valid order for the missing-confirmation probe (201)
+# @name capSecondOrder
+POST {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### Capstone C22: assign the courier to the second order (204)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/orders/{{capSecondOrder.response.body.$.id}}/couriers/{{courierProfile.response.body.$.userId}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginRestaurantOne.response.body.$.accessToken}}
+
+### Capstone C23: read a delivery confirmation that has not been uploaded (404 DELIVERY_CONFIRMATION_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/{{capSecondOrder.response.body.$.id}}/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: image/png
+
+### Capstone C24: delivery confirmation for a nonexistent order (404 ORDER_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/999999/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Accept: image/png
+
+### Capstone C25: customer cannot read a private delivery confirmation (403 FORBIDDEN)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/{{capSecondOrder.response.body.$.id}}/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: image/png
+
+### Capstone C26: delivery confirmation upload with no file part (400 FILE_SIZE_INVALID)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/{{capSecondOrder.response.body.$.id}}/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=CapstoneNoConfirmationFileBoundary
+
+--CapstoneNoConfirmationFileBoundary
+Content-Disposition: form-data; name="note"
+
+No file was attached.
+--CapstoneNoConfirmationFileBoundary--
+
+### Capstone C27: unauthenticated delivery confirmation upload (401 UNAUTHORIZED)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/{{capSecondOrder.response.body.$.id}}/delivery-confirmations
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: multipart/form-data; boundary=CapstoneUnauthenticatedConfirmationBoundary
+
+--CapstoneUnauthenticatedConfirmationBoundary
+Content-Disposition: form-data; name="file"; filename="menu-photo.png"
+Content-Type: image/png
+
+< ./upload-test-files/menu-photo.png
+--CapstoneUnauthenticatedConfirmationBoundary--
+
+### Capstone D1: complaint with empty text (400 VALIDATION_FAILED, errors.text)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "text": ""
+}
+
+### Capstone D2: complaint text over 2,000 characters (400 VALIDATION_FAILED, errors.text)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+
+### Capstone D3: complaint with no text property (400 VALIDATION_FAILED, errors.text)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Capstone D4: complaint from a customer who does not own the order (403 FORBIDDEN)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginOtherCustomer.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "text": "Not my order."
+}
+
+### Capstone D5: complaint against a nonexistent order (404 ORDER_NOT_FOUND)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/999999/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "text": "No such order."
+}
+
+### Capstone D6: valid complaint (201; PII is scrubbed before any AI call)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders/1001/complaints
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "text": "The food arrived cold and late. Call +251911234567."
+}
+
+### Capstone E1: notification preferences missing the required field (400 VALIDATION_FAILED, errors.promotionalEmailOptIn)
+PUT {{AddisEats.Api_HostAddress}}/api/v1/notifications/preferences
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### Capstone E2: unauthenticated notification preferences (401 UNAUTHORIZED)
+GET {{AddisEats.Api_HostAddress}}/api/v1/notifications/preferences
+X-Correlation-Id: {{CorrelationId}}
+Accept: application/json
+
+### Capstone F1: unmatched route (404 ROUTE_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/does-not-exist
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone F2: unsupported HTTP method (405 METHOD_NOT_ALLOWED)
+DELETE {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### Capstone F3: wrong content type on a JSON endpoint (415 UNSUPPORTED_MEDIA_TYPE)
+POST {{AddisEats.Api_HostAddress}}/api/v1/sessions
+X-Correlation-Id: {{CorrelationId}}
+Content-Type: text/plain
+
+not json
+
+# Capstone F4: request body over the 2 MiB ordinary cap (413 PAYLOAD_TOO_LARGE)
+# Reuse the PowerShell 10 MiB + 1 byte recipe above; recorded response body is in README.
+# Capstone F5: auth/order throttle (429 RATE_LIMITED with Retry-After) — see the rate-limit
+# groups earlier in this file; recorded response body is in README.
+# Capstone F6: 500 INTERNAL_ERROR is the global exception middleware safety net. No
+# caller-controlled input produces it; recorded shape (no stack trace) is in README.
+
+# ============================================================================
+# Week 12 capstone (second half) — route constraints, bound query object,
+# OrdersController write endpoints, collection envelope, and JSON settings.
+#
+# Every id route segment is constrained (:int for numeric ids; :guid for the
+# courier account id). The requests below cover the new query object (area,
+# repeated areas, maxFeeEtb, page, limit), POST /api/v1/orders with a
+# CreatedAtAction Location header, PATCH /api/v1/orders/{id:int}/status using
+# a string enum, a malformed-query rejection, and requests that fail a route
+# constraint (404 ROUTE_NOT_FOUND).
+# ============================================================================
+
+### W12 Q1: list restaurants with the collection envelope and all query filters (200)
+# Query object: area, areas (repeatable multi-value), maxFeeEtb, page, limit.
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?area=Bole&areas=Bole%20Medhanialem&areas=Piassa&maxFeeEtb=60&page=1&limit=1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 Q2: multi-value areas supplied comma-separated (200; same envelope)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?areas=Piassa,Bole&page=1&limit=10
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 Q3: query object defaults are applied when omitted (200; page=1, limit=20)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 Q4: invalid query value page below 1 (400 VALIDATION_FAILED, errors.page)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=0
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 Q5: invalid query value limit above 50 (400 VALIDATION_FAILED, errors.limit)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?limit=51
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 R1: route constraint failure — non-integer id on GET /restaurants/{id:int} (404 ROUTE_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/not-an-int
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 R2: route constraint failure — non-integer id on GET /api/v1/orders/{id:int} (404 ROUTE_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/not-an-int
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 R3: route constraint failure — non-integer id on PATCH /api/v1/orders/{id:int}/status (404 ROUTE_NOT_FOUND)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/not-an-int/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "Preparing"
+}
+
+### W12 C1: create an order through POST /api/v1/orders (201; Location resolves to GET /api/v1/orders/{id})
+# @name w12CreatedOrder
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "deliveryNotes": "Created through the OrdersController collection route.",
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### W12 C2: POST /api/v1/orders still rejects a client-supplied total (400 VALIDATION_FAILED, errors.totalEtb)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "totalEtb": 0.01,
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### W12 C3: POST /api/v1/orders without a restaurantId (400 VALIDATION_FAILED, errors.restaurantId)
+POST {{AddisEats.Api_HostAddress}}/api/v1/orders
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "menuItemId": 1, "quantity": 1 }
+  ]
+}
+
+### W12 C4: read the Location target of the 201 response (200; status is a string enum)
+GET {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 P1: PATCH order status with a string enum value (200; status becomes "Preparing")
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "Preparing"
+}
+
+### W12 P2: PATCH order status with a cancelled string enum value (200; status becomes "Cancelled")
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "Cancelled"
+}
+
+### W12 P3: PATCH order status with an unknown enum value (400 VALIDATION_FAILED, errors.status)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "NotAStatus"
+}
+
+### W12 P4: PATCH order status with a missing status (400 VALIDATION_FAILED, errors.status)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{}
+
+### W12 P5: a different customer cannot PATCH the order status (403 FORBIDDEN)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/{{w12CreatedOrder.response.body.$.id}}/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginOtherCustomer.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "Preparing"
+}
+
+### W12 P6: PATCH a nonexistent order (404 ORDER_NOT_FOUND)
+PATCH {{AddisEats.Api_HostAddress}}/api/v1/orders/999999/status
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "status": "Preparing"
+}
+
+### W12 M1: menu items list uses the same collection envelope (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items?category=Ethiopian
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W12 M2: route constraint failure — non-integer id on GET /api/v1/menu-items/{id:int} (404 ROUTE_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/menu-items/not-an-int
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+# ============================================================================
+# Week 11 seeded catalogue and Week 12 consistency checks
+# ============================================================================
+
+### W11 S1: seeded restaurants page 1 with limit=5 (200; envelope; 12 seeded across 4 areas)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=1&limit=5
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S2: seeded restaurants page 2 with limit=5 (200; differs from page 1)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?page=2&limit=5
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S3: empty collection is 200 with items: [] (never 404)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants?area=Nowhere
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S4: restaurant detail with nested menu of six seeded items (200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S5: nested menu endpoint for restaurant 1 (200; six items in the shared envelope)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/1/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S6: nested menu for a missing restaurant (404 RESTAURANT_NOT_FOUND)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/99999/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json
+
+### W11 S7: nested menu for a restaurant with its own six items (restaurant 12, 200)
+GET {{AddisEats.Api_HostAddress}}/api/v1/restaurants/12/menu-items
+X-Correlation-Id: {{CorrelationId}}
+Authorization: Bearer {{loginAfterPasswordChange.response.body.$.accessToken}}
+Accept: application/json

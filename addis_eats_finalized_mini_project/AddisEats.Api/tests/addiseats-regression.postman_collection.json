@@ -1,0 +1,3375 @@
+{
+  "info": {
+    "_postman_id": "c6a06f93-2b3c-520a-8cd1-3222167cf6bb",
+    "name": "Addis Eats API — Regression Suite",
+    "description": "Numbered folders, one request per documented outcome in the README route table. Every request asserts its status; list endpoints assert strict schemas with additionalProperties false; request 7.8 is the cross-account 403 check. Secrets arrive exclusively through the environment (empty in the committed template); customer phone numbers and passwords are generated fresh on every run by setup pre-request scripts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "customerAPhone",
+      "value": ""
+    },
+    {
+      "key": "customerAPassword",
+      "value": ""
+    },
+    {
+      "key": "customerBPhone",
+      "value": ""
+    },
+    {
+      "key": "customerBPassword",
+      "value": ""
+    },
+    {
+      "key": "wrongPassword",
+      "value": ""
+    },
+    {
+      "key": "invalidPhone",
+      "value": ""
+    },
+    {
+      "key": "longName",
+      "value": ""
+    },
+    {
+      "key": "rotatedPasswordB",
+      "value": ""
+    },
+    {
+      "key": "consumedRefreshToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Setup — unique customers and provisioned accounts",
+      "item": [
+        {
+          "name": "1.1 Login provisioned restaurant account — 200",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{restaurantPhone}}\", \"password\": \"{{restaurantPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Seeded restaurant credentials come from the environment; nothing is hard-coded here."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.1 seeded restaurant login returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"1.1 token pair present\", function () {",
+                  "  pm.expect(body).to.have.property(\"accessToken\").that.is.a(\"string\").that.is.not.empty;",
+                  "  pm.expect(body).to.have.property(\"refreshToken\").that.is.a(\"string\").that.is.not.empty;",
+                  "});",
+                  "pm.environment.set(\"accessTokenRestaurant\", body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Login provisioned courier account — 200",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{courierPhone}}\", \"password\": \"{{courierPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.2 seeded courier login returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set(\"accessTokenCourier\", body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Get courier profile — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.3 courier profile returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"1.3 courier role and id present\", function () {",
+                  "  pm.expect(body.role).to.eql(\"Courier\");",
+                  "  pm.expect(body.userId).to.be.a(\"string\").with.lengthOf(36);",
+                  "});",
+                  "pm.environment.set(\"courierUserId\", body.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Register unique customer A — 201",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerAPhone}}\", \"password\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Generate a unique customer per run so the suite passes twice in a row untouched.",
+                  "if (!pm.collectionVariables.get(\"customerAPhone\")) {",
+                  "  pm.collectionVariables.set(\"customerAPhone\", \"+2519\" + Math.floor(10000000 + Math.random() * 90000000));",
+                  "  pm.collectionVariables.set(\"customerAPassword\", \"Ax\" + Math.random().toString(36).slice(2, 10) + Math.floor(100000 + Math.random() * 900000) + \"!\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.4 unique customer A registered (201 Created)\", function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"1.4 returns customer role and opaque account id\", function () {",
+                  "  pm.expect(body.role).to.eql(\"Customer\");",
+                  "  pm.expect(body.userId).to.be.a(\"string\").with.lengthOf(36);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Register unique customer B — 201",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerBPhone}}\", \"password\": \"{{customerBPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"customerBPhone\")) {",
+                  "  pm.collectionVariables.set(\"customerBPhone\", \"+2519\" + Math.floor(10000000 + Math.random() * 90000000));",
+                  "  pm.collectionVariables.set(\"customerBPassword\", \"Bx\" + Math.random().toString(36).slice(2, 10) + Math.floor(100000 + Math.random() * 900000) + \"!\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.5 unique customer B registered (201 Created)\", function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set(\"customerBUserId\", body.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Register duplicate phone number — 409",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerAPhone}}\", \"password\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.6 duplicate registration rejected with 409 Conflict\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"1.6 conflict body explains the duplicate\", function () {",
+                  "  pm.expect(pm.response.json().title).to.eql(\"Account already exists.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.7 Register invalid phone number — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{invalidPhone}}\", \"password\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"invalidPhone\")) {",
+                  "  pm.collectionVariables.set(\"invalidPhone\", \"+2515\" + Math.floor(10000000 + Math.random() * 90000000));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1.7 invalid phone rejected with 400 Bad Request\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"1.7 validation problem points at phoneNumber\", function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property(\"phoneNumber\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Registers two unique customers (fresh random phone/password per run, so reruns never collide) and logs in the provisioned restaurant and courier accounts. Tokens captured here feed every later folder."
+    },
+    {
+      "name": "02 Authentication — login outcomes",
+      "item": [
+        {
+          "name": "2.1 Login customer A — 200",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerAPhone}}\", \"password\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"2.1 customer A login returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set(\"accessTokenCustomerA\", body.accessToken);",
+                  "pm.environment.set(\"refreshTokenCustomerA\", body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Login customer B — 200",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerBPhone}}\", \"password\": \"{{customerBPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"2.2 customer B login returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set(\"accessTokenCustomerB\", body.accessToken);",
+                  "pm.environment.set(\"refreshTokenCustomerB\", body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Login with missing password — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerAPhone}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"2.3 login without password returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"2.3 body is the framework validation problem\", function () {",
+                  "  pm.expect(pm.response.json().title).to.eql(\"Validation failed.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Login with wrong password — 401",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phoneNumber\": \"{{customerAPhone}}\", \"password\": \"{{wrongPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"wrongPassword\")) {",
+                  "  pm.collectionVariables.set(\"wrongPassword\", \"Wrong\" + Math.floor(100000 + Math.random() * 900000) + \"Pass!\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"2.4 wrong password returns 401 Unauthorized\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"2.4 error code is INVALID_CREDENTIALS\", function () {",
+                  "  pm.expect(pm.response.json().code).to.eql(\"INVALID_CREDENTIALS\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Tokens — refresh and logout",
+      "item": [
+        {
+          "name": "3.1 Refresh customer A — 200",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\": \"{{refreshTokenCustomerA}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"3.1 refresh rotates the token pair (200)\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"consumedRefreshToken\", pm.environment.get(\"refreshTokenCustomerA\"));",
+                  "pm.environment.set(\"accessTokenCustomerA\", body.accessToken);",
+                  "pm.environment.set(\"refreshTokenCustomerA\", body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Reuse the consumed refresh token — 401",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\": \"{{consumedRefreshToken}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"3.2 replayed refresh token rejected with 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"3.2 error code is REFRESH_TOKEN_REUSED\", function () {",
+                  "  pm.expect(pm.response.json().code).to.eql(\"REFRESH_TOKEN_REUSED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Refresh with missing token — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tokens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tokens"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"3.3 refresh without a token returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Validation failed.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Logout customer B — 204",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\": \"{{refreshTokenCustomerB}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"3.4 logout revokes the refresh token (204, empty body)\", function () { pm.response.to.have.status(204); });",
+                  "pm.test(\"3.4 response body is empty\", function () {",
+                  "  pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Logout with missing token — 400",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"3.5 logout without a token returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Validation failed.\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Profile — me and change password",
+      "item": [
+        {
+          "name": "4.1 Get me as customer A — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"4.1 profile returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"4.1 profile omits phone number\", function () {",
+                  "  pm.expect(body).to.have.property(\"userId\");",
+                  "  pm.expect(body).to.not.have.property(\"phoneNumber\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Get me without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"4.2 anonymous profile access returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Change password with wrong current password — 400",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{wrongPassword}}\", \"newPassword\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"4.3 wrong current password returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().errors).to.have.property(\"currentPassword\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Change password without token — 401",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{wrongPassword}}\", \"newPassword\": \"{{customerAPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"4.4 anonymous password change returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Change password customer B — 204",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerB}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"{{customerBPassword}}\", \"newPassword\": \"{{rotatedPasswordB}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"rotatedPasswordB\")) {",
+                  "  pm.collectionVariables.set(\"rotatedPasswordB\", \"Rx\" + Math.random().toString(36).slice(2, 10) + Math.floor(100000 + Math.random() * 900000) + \"!\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"4.5 password change returns 204 and revokes refresh tokens\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Catalog — restaurants and menu items",
+      "item": [
+        {
+          "name": "5.1 List restaurants — 200 with strict schema",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ],
+            "description": "List endpoint: asserts a schema whose items set additionalProperties: false, so any new response field or casing drift fails the suite."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.1 restaurant list returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"items\",\"page\",\"limit\",\"total\",\"totalPages\"],\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"area\",\"isAcceptingOrders\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"area\":{\"type\":\"string\"},\"isAcceptingOrders\":{\"type\":\"boolean\"}}}},\"page\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"},\"total\":{\"type\":\"integer\"},\"totalPages\":{\"type\":\"integer\"}}};",
+                  "pm.test(\"5.1 schema: envelope and items allow no extra properties\", function () {",
+                  "  pm.response.to.have.jsonSchema(schema);",
+                  "});",
+                  "const envelope = pm.response.json(); const list = envelope.items;",
+                  "pm.test(\"5.1 seeded catalog present\", function () {",
+                  "  pm.expect(list.length).to.be.at.least(2);",
+                  "});",
+                  "const accepting = list.find(r => r.isAcceptingOrders === true);",
+                  "const closed = list.find(r => r.isAcceptingOrders === false);",
+                  "pm.test(\"5.1 one accepting and one closed restaurant seeded\", function () {",
+                  "  pm.expect(accepting, \"accepting restaurant\").to.exist;",
+                  "  pm.expect(closed, \"closed restaurant\").to.exist;",
+                  "});",
+                  "pm.environment.set(\"ordersRestaurantId\", String(accepting.id));",
+                  "pm.environment.set(\"closedRestaurantId\", String(closed.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 List restaurants without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.2 anonymous restaurant list returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Get restaurant by id — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.3 restaurant detail returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().isAcceptingOrders).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Get restaurant without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.4 anonymous restaurant detail returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Get restaurant that does not exist — 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/99999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "99999"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.5 unknown restaurant returns 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Restaurant not found.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 List menu items — 200 with strict schema",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ],
+            "description": "List endpoint: additionalProperties false on every item."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.6 menu item list returns 200\", function () { pm.response.to.have.status(200); });",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"items\",\"page\",\"limit\",\"total\",\"totalPages\"],\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"restaurantId\",\"name\",\"category\",\"description\",\"price\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"restaurantId\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"category\":{\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"price\":{\"type\":\"number\"}}}},\"page\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"},\"total\":{\"type\":\"integer\"},\"totalPages\":{\"type\":\"integer\"}}};",
+                  "pm.test(\"5.6 schema: envelope and items allow no extra properties\", function () {",
+                  "  pm.response.to.have.jsonSchema(schema);",
+                  "});",
+                  "const envelope = pm.response.json(); const list = envelope.items;",
+                  "pm.test(\"5.6 seeded menu has at least two items at the accepting restaurant\", function () {",
+                  "  pm.expect(list.length).to.be.at.least(2);",
+                  "});",
+                  "pm.environment.set(\"menuItemId\", String(list[0].id));",
+                  "pm.environment.set(\"menuItemIdNoPhoto\", String(list[1].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 List menu items without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.7 anonymous menu list returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.8 Get menu item by id — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.8 menu item detail returns 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.9 Get menu item that does not exist — 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/99999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "99999"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.9 unknown menu item returns 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Menu item not found.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.10 Update menu item as owning restaurant — 200",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Doro Wat (regression)\", \"category\": \"Ethiopian\", \"description\": \"Description updated by the automated regression suite.\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.10 owning restaurant updates the menu item (200)\", function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().name).to.eql(\"Doro Wat (regression)\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.11 Update menu item with oversized name — 400",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"{{longName}}\", \"category\": \"Ethiopian\", \"description\": \"Name exceeds the 100 character limit.\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"longName\")) {",
+                  "  pm.collectionVariables.set(\"longName\", \"X\".repeat(120));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.11 name over 100 characters returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().errors).to.have.property(\"name\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.12 Update menu item as customer — 403",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Doro Wat (regression)\", \"category\": \"Ethiopian\", \"description\": \"Customers may not edit the menu.\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.12 customer role forbidden from menu updates (403, not 200)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.13 Update menu item that does not exist — 404",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/99999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "99999"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Doro Wat (regression)\", \"category\": \"Ethiopian\", \"description\": \"No such menu item.\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.13 update of unknown item returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.14 Get photo before any upload — 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemIdNoPhoto}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemIdNoPhoto}}",
+                "photos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"5.14 photo-less item returns 404 anonymously (public route)\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Menu photos — upload outcomes",
+      "item": [
+        {
+          "name": "6.1 Upload valid photo — 201",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.1 valid JPEG upload returns 201 Created\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"6.1 Location header points at the public photo\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/photos\");",
+                  "});",
+                  "pm.expect(pm.response.json().sizeBytes).to.be.above(0);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Upload photo over 5 MiB — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photo400Path}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.2 photo above 5 MiB rejected with 400 FILE_SIZE_INVALID\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_SIZE_INVALID\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Upload photo over the multipart cap — 413",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photo413Path}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.3 request above the 6 MiB multipart cap returns 413\", function () { pm.response.to.have.status(413); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.4 Upload photo with mismatched content type — 415",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "text/plain"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.4 declared content type that does not match returns 415\", function () { pm.response.to.have.status(415); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_CONTENT_TYPE_NOT_ALLOWED\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.5 Upload photo with disallowed extension — 422",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoTxtPath}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.5 .png bytes in a .txt file return 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_EXTENSION_NOT_ALLOWED\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.6 Upload photo as customer — 403",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.6 customer role forbidden from photo uploads (403, not 201)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.7 Upload photo for nonexistent item — 404",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/99999/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "99999",
+                "photos"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.7 upload against unknown item returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.8 Get uploaded photo — 200 (public, no token)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "menu-items",
+                "{{menuItemId}}",
+                "photos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"6.8 public photo readable without a token (200)\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"6.8 served as JPEG\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"image/jpeg\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Orders — create, read, courier assignment",
+      "item": [
+        {
+          "name": "7.1 Create order as customer — 201",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"deliveryNotes\": \"Regression suite order.\", \"items\": [{\"menuItemId\": {{menuItemId}}, \"quantity\": 2}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.1 order created (201 Created)\", function () { pm.response.to.have.status(201); });",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"restaurantId\",\"restaurantName\",\"items\",\"totalEtb\",\"currency\",\"status\",\"createdAt\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"restaurantId\":{\"type\":\"integer\"},\"restaurantName\":{\"type\":\"string\"},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"menuItemId\",\"name\",\"quantity\",\"unitPriceEtb\",\"lineTotalEtb\"],\"properties\":{\"menuItemId\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"quantity\":{\"type\":\"integer\"},\"unitPriceEtb\":{\"type\":\"number\"},\"lineTotalEtb\":{\"type\":\"number\"}}}},\"totalEtb\":{\"type\":\"number\"},\"currency\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"createdAt\":{\"type\":\"string\"}}};",
+                  "pm.test(\"7.1 order body allows no extra properties\", function () {",
+                  "  pm.response.to.have.jsonSchema(schema);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.environment.set(\"orderId\", String(body.id));",
+                  "pm.test(\"7.1 totals are server-computed and positive\", function () {",
+                  "  pm.expect(body.totalEtb).to.be.above(0);",
+                  "  pm.expect(body.items).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.2 Create order without items — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.2 empty item list returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Validation failed.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.3 Create order without token — 401",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"menuItemId\": {{menuItemId}}, \"quantity\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.3 anonymous order creation returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.4 Create order as restaurant — 403",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{ordersRestaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{ordersRestaurantId}}",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"menuItemId\": {{menuItemId}}, \"quantity\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.4 restaurant role lacks orders:create (403, not 201)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.5 Create order at nonexistent restaurant — 404",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/99999/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "99999",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"menuItemId\": {{menuItemId}}, \"quantity\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.5 unknown restaurant returns 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Restaurant not found.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.6 Create order at non-accepting restaurant — 409",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/restaurants/{{closedRestaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "restaurants",
+                "{{closedRestaurantId}}",
+                "orders"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [{\"menuItemId\": {{menuItemId}}, \"quantity\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.6 closed restaurant returns 409 Conflict\", function () { pm.response.to.have.status(409); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Restaurant is not accepting orders.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.7 Get order as owner — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.7 owner reads the order (200)\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"7.7 customer contact and notes omitted\", function () {",
+                  "  pm.expect(body).to.not.have.property(\"customerPhoneNumber\");",
+                  "  pm.expect(body).to.not.have.property(\"deliveryNotes\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.8 Get order as second customer — 403 (cross-account)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerB}}"
+              }
+            ],
+            "description": "The cross-account check: customer B (authenticated, different account) must receive 403 rather than 200 when reading customer A's order."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.8 CROSS-ACCOUNT: second customer gets 403 Forbidden, never 200\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"7.8 response is the authorization problem, not order data\", function () {",
+                  "  pm.expect(pm.response.json().title).to.eql(\"Forbidden.\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"totalEtb\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.9 Get order that does not exist — 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "999999"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.9 unknown order returns 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Order not found.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.10 Assign courier to order — 204",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/couriers/{{courierUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "couriers",
+                "{{courierUserId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.10 owning restaurant assigns the courier (204)\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.11 Assign a non-courier account — 400",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/couriers/{{customerBUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "couriers",
+                "{{customerBUserId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.11 account without Courier role rejected with 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().errors).to.have.property(\"courierUserId\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.12 Assign courier as customer — 403",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/couriers/{{courierUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "couriers",
+                "{{courierUserId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.12 customer forbidden from courier assignment (403, not 204)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.13 Assign courier to nonexistent order — 404",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/999999/couriers/{{courierUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "999999",
+                "couriers",
+                "{{courierUserId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"7.13 assignment against unknown order returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Delivery confirmation — assigned courier only",
+      "item": [
+        {
+          "name": "8.1 Upload delivery confirmation — 201",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.1 assigned courier uploads the confirmation (201)\", function () { pm.response.to.have.status(201); });",
+                  "pm.expect(pm.response.json().resourceId).to.exist;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.2 Upload confirmation over 5 MiB — 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photo400Path}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.2 confirmation above 5 MiB returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_SIZE_INVALID\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.3 Upload confirmation over the multipart cap — 413",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photo413Path}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.3 confirmation above the 6 MiB cap returns 413\", function () { pm.response.to.have.status(413); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.4 Upload confirmation with mismatched content type — 415",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "text/plain"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.4 mismatched declared type returns 415\", function () { pm.response.to.have.status(415); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_CONTENT_TYPE_NOT_ALLOWED\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.5 Upload confirmation with disallowed extension — 422",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoTxtPath}}",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.5 disallowed extension returns 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.expect(pm.response.text()).to.include(\"FILE_EXTENSION_NOT_ALLOWED\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.6 Upload confirmation without token — 401",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.6 anonymous upload returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.7 Upload confirmation as customer — 403",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.7 customer forbidden from courier uploads (403, not 201)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.8 Upload confirmation for nonexistent order — 404",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/999999/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "999999",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "{{photoPngPath}}",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.8 upload against unknown order returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.9 Get delivery confirmation as courier — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.9 assigned courier reads the confirmation (200)\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"8.9 private upload is served uncacheable as an image\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"image/\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.10 Get delivery confirmation without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.10 anonymous confirmation read returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.11 Get delivery confirmation as customer — 403",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.11 customer forbidden from private confirmations (403, not 200)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.12 Get delivery confirmation for nonexistent order — 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orders/999999/delivery-confirmations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "999999",
+                "delivery-confirmations"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCourier}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"8.12 confirmation read against unknown order returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Admin and notification preferences",
+      "item": [
+        {
+          "name": "9.1 Get admin status as restaurant — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin-statuses/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin-statuses",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenRestaurant}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.1 restaurant role reads admin status (200)\", function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().status).to.eql(\"Authenticated restaurant route\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.2 Get admin status without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin-statuses/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin-statuses",
+                "current"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.2 anonymous admin access returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.3 Get admin status as customer — 403",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin-statuses/current",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin-statuses",
+                "current"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.3 customer forbidden from admin route (403, not 200)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.4 Get notification preferences — 200",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "preferences"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.4 preferences return 200\", function () { pm.response.to.have.status(200); });",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"promotionalEmailOptIn\",\"transactionalNotificationsExempt\"],\"properties\":{\"promotionalEmailOptIn\":{\"type\":\"boolean\"},\"transactionalNotificationsExempt\":{\"type\":\"boolean\"}}};",
+                  "pm.test(\"9.4 preferences allow no extra properties\", function () {",
+                  "  pm.response.to.have.jsonSchema(schema);",
+                  "});",
+                  "pm.expect(pm.response.json().promotionalEmailOptIn).to.eql(false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.5 Get notification preferences without token — 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "preferences"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.5 anonymous preferences read returns 401\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.6 Update notification preferences — 200",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "preferences"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"promotionalEmailOptIn\": true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.6 opt-in update returns 200 with the new value\", function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().promotionalEmailOptIn).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.7 Update notification preferences with missing field — 400",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "preferences"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessTokenCustomerA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"9.7 missing promotionalEmailOptIn returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().title).to.eql(\"Validation failed.\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
